@@ -1,0 +1,38 @@
+name: ZXsh Debian Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.zxsh/**'
+      - '.termux/**'
+      - 'build.sh'
+      - 'README.md'
+      - 'LICENSE'
+      - '.github/workflows/build.yaml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y dpkg-dev
+
+      - name: Build
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Upload Debian package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZXsh-Debian
+          path: dist/*.deb
