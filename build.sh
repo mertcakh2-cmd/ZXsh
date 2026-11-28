@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 NAME="zxsh"
-VERSION="${VERSION:-1.0.0}"
+VERSION="${VERSION:-1.0.1}"
 ARCH="all"
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -10,10 +10,10 @@ BUILD="$ROOT/build"
 DIST="$ROOT/dist"
 PACKAGE="$BUILD/${NAME}_${VERSION}_${ARCH}"
 
-echo "[ZXSH] Starting Debian build..."
+echo "[ZXSH] Building user-space Debian package..."
 
 command -v dpkg-deb >/dev/null || {
-    echo "ERROR: dpkg-deb is required."
+    echo "dpkg-deb is required."
     exit 1
 }
 
@@ -36,57 +36,49 @@ mkdir -p "$DIST"
 
 mkdir -p \
     "$PACKAGE/DEBIAN" \
-    "$PACKAGE/usr/share/zxsh/.termux" \
-    "$PACKAGE/usr/share/zxsh/.zxsh/scripts" \
-    "$PACKAGE/usr/bin" \
-    "$PACKAGE/usr/share/doc/zxsh"
+    "$PACKAGE/opt/zxsh/.termux" \
+    "$PACKAGE/opt/zxsh/.zxsh/scripts" \
+    "$PACKAGE/opt/zxsh/bin"
 
-cp -r "$ROOT/.termux/." "$PACKAGE/usr/share/zxsh/.termux/"
-cp -r "$ROOT/.zxsh/." "$PACKAGE/usr/share/zxsh/.zxsh/"
+cp -r "$ROOT/.termux/." "$PACKAGE/opt/zxsh/.termux/"
+cp -r "$ROOT/.zxsh/." "$PACKAGE/opt/zxsh/.zxsh/"
 
-cp "$ROOT/README.md" "$PACKAGE/usr/share/doc/zxsh/" 2>/dev/null || true
-cp "$ROOT/LICENSE" "$PACKAGE/usr/share/doc/zxsh/copyright" 2>/dev/null || true
+cat > "$PACKAGE/opt/zxsh/bin/zxsh-setup" <<'EOF'
+#!/usr/bin/env bash
+
+set -e
+
+SOURCE="/opt/zxsh/.zxsh/scripts"
+TARGET="$HOME/.local/share/zxsh/scripts"
+
+mkdir -p "$TARGET"
+cp -r "$SOURCE/." "$TARGET/"
+
+for SCRIPT in Decorate.sh Highlight.sh StartUp.sh; do
+    bash "$TARGET/$SCRIPT"
+done
+
+echo "ZXsh installed!"
+EOF
+
+chmod 755 "$PACKAGE/opt/zxsh/bin/zxsh-setup"
 
 cat > "$PACKAGE/DEBIAN/control" <<EOF
 Package: zxsh
 Version: $VERSION
 Section: shells
 Priority: optional
-Architecture: all
+Architecture: $ARCH
 Maintainer: ZXsh Contributors
 Depends: zsh, bash
 Description: Catppuccin Mocha Zsh environment
- A themed Zsh environment with custom prompt,
- syntax highlighting and startup configuration.
+ User-space Zsh customization package.
 EOF
-
-cat > "$PACKAGE/usr/bin/zxsh-setup" <<'EOF'
-#!/usr/bin/env bash
-
-set -e
-
-SOURCE="/usr/share/zxsh/.zxsh/scripts"
-TARGET="$HOME/.local/share/zxsh/scripts"
-
-mkdir -p "$TARGET"
-cp -r "$SOURCE/." "$TARGET/"
-
-bash "$TARGET/Decorate.sh"
-bash "$TARGET/Highlight.sh"
-bash "$TARGET/StartUp.sh"
-
-echo "ZXsh configuration installed!"
-EOF
-
-chmod 755 "$PACKAGE/usr/bin/zxsh-setup"
 
 dpkg-deb --build --root-owner-group \
     "$PACKAGE" \
     "$DIST/${NAME}_${VERSION}_${ARCH}.deb"
 
 echo ""
-echo "================================"
-echo " ZXSH DEBIAN BUILD SUCCESSFUL"
-echo "================================"
-echo ""
-echo "Output: dist/${NAME}_${VERSION}_${ARCH}.deb"
+echo "Build successful!"
+echo "Package: dist/${NAME}_${VERSION}_${ARCH}.deb"
